@@ -185,6 +185,11 @@ MAIN_REPO_REV="71c60a9db0858e2f37f1667f08b2bbac9ed7e752"  # 2.0.0
 | Blob-файлы | — | `strategies/bin/*.bin` |
 | Стратегии в комплекте | скачивались при старте | **уже в `strategies/`** |
 
+Подробные замеры и воспроизводимые тесты (совместимость движков, парсер,
+окно NFQUEUE, iptables, `conf.env`, потребление памяти) — в
+[`COMPARISON.md`](./COMPARISON.md). Скрипт для повторения матрицы:
+[`tools/compare_engines.py`](./tools/compare_engines.py).
+
 ---
 
 ## Лицензия
