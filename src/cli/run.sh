@@ -1,0 +1,230 @@
+#!/usr/bin/env bash
+
+# =============================================================================
+# CLI: Запуск zapret
+# =============================================================================
+
+# Справка для run
+show_run_usage() {
+    echo "Usage: $(basename "$0") run [options]"
+    echo
+    echo "Run zapret in foreground (useful for testing)."
+    echo
+    echo "Options:"
+    echo "    -c, --config FILE           Load configuration from file"
+    echo "    -s, --strategy NAME         Use specific strategy"
+    echo "    -i, --interface NAME        Network interface (default: any)"
+    echo "    -fb, --firewall-backend F   Firewall backend: auto, nftables, iptables, ..."
+    echo "    -gt, --gamefiltertcp        Enable gamefiltertcp"
+    echo "    -gu, --gamefilterudp        Enable gamefilterudp"
+    echo "    -yw, --youtubews MODE       YouTube WS: disabled, ws-disorder, ws-disorder2, ws-fake"
+    echo "    -h, --help                  Show this help"
+    echo
+    echo "Modes:"
+    echo "    1. Interactive mode (no options):"
+    echo "       $(basename "$0") run"
+    echo "       Prompts for all parameters"
+    echo
+    echo "    2. Load from config file:"
+    echo "       $(basename "$0") run --config conf.env"
+    echo "       Uses existing configuration file"
+    echo
+    echo "    3. Direct parameters:"
+    echo "       $(basename "$0") run -s 'general (ALT)' -i eth0 -g"
+    echo "       Specify all parameters directly"
+}
+
+# Унифицированная команда запуска zapret
+# Поддерживает 3 режима:
+# 1. Интерактивный: service.sh run
+# 2. Из конфига: service.sh run --config conf.env
+# 3. Прямые параметры: service.sh run -s 'general (ALT)' -i eth0 -g
+run_zapret_command() {
+    local use_config=""
+    local use_strategy=""
+    local use_interface="any"
+    local use_gamefilter_tcp="false"
+    local use_gamefilter_udp="false"
+    local use_firewall_backend=""
+    local use_youtubews=""
+    local interactive=true
+
+    # Парсинг аргументов
+    while [[ $# -gt 0 ]]; do
+        case $1 in
+            -c|--config)
+                use_config="$2"
+                interactive=false
+                shift 2
+                ;;
+            -s|--strategy)
+                use_strategy="$2"
+                interactive=false
+                shift 2
+                ;;
+            -i|--interface)
+                use_interface="$2"
+                shift 2
+                ;;
+            -fb|--firewall-backend)
+                use_firewall_backend="$2"
+                shift 2
+                ;;
+            -gt|--gamefiltertcp)
+                use_gamefilter_tcp="true"
+                shift
+                ;;
+            -gu|--gamefilterudp)
+                use_gamefilter_udp="true"
+                shift
+                ;;
+            -yw|--youtubews)
+                use_youtubews="$2"
+                shift 2
+                ;;
+            -h|--help)
+                show_run_usage
+                return 0
+                ;;
+            *)
+                echo "Unknown option: $1"
+                show_run_usage
+                return 1
+                ;;
+        esac
+    done
+
+    # Проверяем наличие бинарника и стратегий
+    if [[ ! -x "$NFQWS_PATH" ]]; then
+        echo "Ошибка: nfqws2 не найден ($NFQWS_PATH)."
+        echo "Запустите: ./service.sh download-deps --default"
+        return 1
+    fi
+    if [[ ! -d "$REPO_DIR" ]]; then
+        echo "Ошибка: директория со стратегиями не найдена ($REPO_DIR)."
+        return 1
+    fi
+
+    # Режим 1: Загрузка из конфига
+    if [[ -n "$use_config" ]]; then
+        if [[ ! -f "$use_config" ]]; then
+            echo "Error: config file not found: $use_config"
+            return 1
+        fi
+        echo "Загрузка конфигурации из: $use_config"
+        load_config "$use_config"
+        # -fb может переопределить бэкенд из конфига
+        if [[ -n "$use_firewall_backend" ]]; then
+            FIREWALL_BACKEND="$use_firewall_backend"
+        fi
+        if [[ -n "$use_youtubews" ]]; then
+            YOUTUBE_WS_MODE="$use_youtubews"
+            youtubews="$use_youtubews"
+        fi
+
+    # Режим 2: Прямые параметры
+    elif [[ -n "$use_strategy" ]]; then
+        echo "Запуск с параметрами: strategy=$use_strategy, interface=$use_interface, gamefiltertcp=$use_gamefilter_tcp, gamefilterudp=$use_gamefilter_udp"
+        strategy="$use_strategy"
+        interface="$use_interface"
+        gamefiltertcp="$use_gamefilter_tcp"
+        gamefilterudp="$use_gamefilter_udp"
+        youtubews="${use_youtubews:-$YOUTUBE_WS_DEFAULT}"
+        FIREWALL_BACKEND="${use_firewall_backend:-auto}"
+
+    # Режим 3: Интерактивный выбор
+    elif [[ "$interactive" == true ]]; then
+        echo "Интерактивный запуск zapret"
+        echo ""
+
+        # Выбор интерфейса
+        local interfaces=("any" $(ls /sys/class/net))
+        echo "Доступные сетевые интерфейсы:"
+        select interface in "${interfaces[@]}"; do
+            if [ -n "$interface" ]; then
+                echo "Выбран интерфейс: $interface"
+                break
+            fi
+            show_error "Неверный выбор. Попробуйте еще раз."
+        done
+
+        # Gamefilter
+        echo ""
+        read -p "GameFilterTCP [y/N]:" gamefiltertcp_choice
+        if [[ ! "${gamefiltertcp_choice:-N}" =~ ^[Yy]$ ]]; then
+            gamefiltertcp="false"
+        else
+            gamefiltertcp="true"
+        fi
+
+        echo ""
+        read -p "GameFilterUDP [y/N]:" gamefilterudp_choice
+        if [[ ! "${gamefilterudp_choice:-N}" =~ ^[Yy]$ ]]; then
+            gamefilterudp="false"
+        else
+            gamefilterudp="true"
+        fi
+
+        # YouTube WS
+        echo ""
+        read -p "YouTube WS (disabled/ws-disorder/ws-disorder2/ws-fake) [ws-disorder]: " yws_choice
+        youtubews="${yws_choice:-$YOUTUBE_WS_DEFAULT}"
+
+        # Выбор бэкенда файрвола
+        echo ""
+        echo "Выберите бэкенд файрвола:"
+        local backends=()
+        local i=1
+        echo "$i) auto (автоопределение)"
+        ((i++))
+        while IFS= read -r backend; do
+            backends+=("$backend")
+            echo "$i) $backend"
+            ((i++))
+        done < <(list_available_backends)
+        read -p "Ваш выбор [1]: " fw_choice
+        FIREWALL_BACKEND="auto"
+        if [[ "$fw_choice" -gt 1 && "$fw_choice" -lt "$i" ]]; then
+            FIREWALL_BACKEND="${backends[$((fw_choice - 2))]}"
+        fi
+
+        # Выбор стратегии
+        select_strategy_interactive
+        strategy="$selected_strategy"
+    fi
+
+    # Запуск zapret
+    run_zapret
+
+    echo ""
+    echo "zapret запущен. Нажмите Ctrl+C для завершения..."
+    trap 'stop_zapret; exit 0' SIGTERM SIGINT
+    sleep infinity &
+    wait
+}
+
+# Запуск демона (вызывается из сервиса)
+# Использует run_zapret_command с конфигом
+run_daemon() {
+    run_zapret_command --config "$CONF_FILE"
+}
+
+# Остановка zapret (nfqws2 + firewall rules)
+stop_zapret() {
+    log "Остановка nfqws2..."
+    stop_nfqws
+
+    # При отдельном запуске `service.sh kill` берем бэкенд из конфигурации,
+    # иначе очистим не тот файрвол (например, nftables вместо iptables).
+    if [[ -f "$CONF_FILE" ]]; then
+        local conf_backend
+        conf_backend=$(grep '^firewall_backend=' "$CONF_FILE" | tail -n1 | cut -d= -f2-)
+        if [[ -n "$conf_backend" ]]; then
+            FIREWALL_BACKEND="$conf_backend"
+        fi
+    fi
+
+    log "Очистка правил файрвола..."
+    firewall_clear
+    log "Очистка завершена."
+}

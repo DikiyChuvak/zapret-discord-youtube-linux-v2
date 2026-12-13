@@ -1,0 +1,35 @@
+Zapret Discord YouTube Linux v2
+================================
+Copyright (c) 2026 DikiyChuvak
+
+Код-обвязка (shell-скрипты в этой папке) распространяется под двойной
+лицензией: MIT ИЛИ Apache License 2.0 (на выбор пользователя).
+См. LICENSE, LICENSE-MIT и LICENSE-APACHE.
+
+Сторонние компоненты ниже распространяются под MIT и сохраняют свои
+copyright и условия. Их включение в проект, распространяемый по Apache-2.0,
+допустимо, так как MIT совместим с Apache-2.0.
+
+Проект использует/включает следующие сторонние компоненты:
+
+1. zapret2 (https://github.com/bol-van/zapret2)
+   Copyright (c) 2016-2026 bol-van
+   Лицензия: MIT.
+   Используется бинарник nfqws2 и Lua-библиотеки движка.
+
+2. zapret-discord-youtube (https://github.com/Flowseal/zapret-discord-youtube)
+   Copyright (c) 2024-2026 Flowseal
+   Лицензия: MIT.
+   Используются современные .bat-стратегии, списки, Lua-скрипты и blob-файлы
+   (каталог strategies/).
+
+3. zapret-discord-youtube-linux (https://github.com/Sergeydigl3/zapret-discord-youtube-linux)
+   Copyright (c) 2024-2026 Sergeydigl3
+   Основа для CLI-обвязки, менеджера сервиса и настройки файрвола.
+
+4. WinDivert (https://github.com/basil00/WinDivert)
+   В Linux-версии НЕ используется и НЕ распространяется.
+   (В Windows-сборке Flowseal WinDivert распространяется под LGPLv3/GPLv2.)
+
+Все сторонние компоненты сохраняют свои исходные лицензии и copyright.
+Бинарник nfqws2, blob-файлы и Lua-скрипты предоставляются «как есть».

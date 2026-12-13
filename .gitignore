@@ -1,0 +1,11 @@
+# Локальная конфигурация
+conf.env
+conf.env.backup
+
+# Результаты авто-подбора
+auto_tune_results.txt
+auto_tune_youtube_results.txt
+
+# Временные файлы
+/tmp
+*.log
