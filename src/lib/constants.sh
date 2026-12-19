@@ -53,7 +53,7 @@ YOUTUBE_WS_DEFAULT="ws-disorder"
 # Репозиторий со стратегиями (современная Windows-версия Flowseal)
 REPO_URL="https://github.com/Flowseal/zapret-discord-youtube"
 # 2.0.0 (zapret2 / winws2), коммит на момент объединения
-MAIN_REPO_REV="71c60a9db0858e2f37f1667f08b2bbac9ed7e752"
+MAIN_REPO_REV="25e5ea9d7ac0938bbfbce8e13537cb15f14d227e"
 
 # Репозиторий zapret2 (для nfqws2)
 ZAPRET_REPO="bol-van/zapret2"
